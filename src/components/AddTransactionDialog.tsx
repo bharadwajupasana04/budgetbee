@@ -32,6 +32,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { useDebounce } from 'use-debounce';
+import { Brain, Sparkles } from 'lucide-react';
 
 const formSchema = z.object({
     description: z.string().min(2, {
@@ -80,6 +82,12 @@ export function AddTransactionDialog({ initialValues, open: controlledOpen, onOp
 
     const [categories, setCategories] = useState<Category[]>([]);
     const [wallets, setWallets] = useState<Wallet[]>([]);
+    const [aiSuggestion, setAiSuggestion] = useState<{
+        categoryId: string;
+        categoryName: string;
+        confidence: number;
+    } | null>(null);
+    const [aiLoading, setAiLoading] = useState(false);
     const router = useRouter();
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -156,6 +164,34 @@ export function AddTransactionDialog({ initialValues, open: controlledOpen, onOp
         }
     }
 
+    // AI auto-categorization
+    const descriptionValue = form.watch('description');
+    const typeValue = form.watch('type');
+    const [debouncedDesc] = useDebounce(descriptionValue, 500);
+
+    useEffect(() => {
+        if (!debouncedDesc || debouncedDesc.length < 2 || !open) {
+            setAiSuggestion(null);
+            return;
+        }
+        setAiLoading(true);
+        fetch('/api/ml/categorize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: debouncedDesc, type: typeValue }),
+        })
+            .then((res) => res.json())
+            .then((data) => {
+                if (data.categoryId && data.confidence > 0) {
+                    setAiSuggestion(data);
+                } else {
+                    setAiSuggestion(null);
+                }
+            })
+            .catch(() => setAiSuggestion(null))
+            .finally(() => setAiLoading(false));
+    }, [debouncedDesc, typeValue, open]);
+
     const filteredCategories = categories.filter(
         (c) => c.type === form.watch('type')
     );
@@ -185,6 +221,28 @@ export function AddTransactionDialog({ initialValues, open: controlledOpen, onOp
                                     <FormControl>
                                         <Input placeholder="Groceries" {...field} />
                                     </FormControl>
+                                    {aiLoading && (
+                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                            <Brain className="h-3 w-3 animate-pulse text-indigo-400" />
+                                            Analyzing...
+                                        </div>
+                                    )}
+                                    {aiSuggestion && !aiLoading && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                form.setValue('categoryId', aiSuggestion.categoryId);
+                                                toast.success(`Category set to ${aiSuggestion.categoryName}`);
+                                            }}
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                                        >
+                                            <Sparkles className="h-3 w-3" />
+                                            AI suggests: {aiSuggestion.categoryName}
+                                            <span className="text-indigo-400/60">
+                                                {aiSuggestion.confidence}%
+                                            </span>
+                                        </button>
+                                    )}
                                     <FormMessage />
                                 </FormItem>
                             )}

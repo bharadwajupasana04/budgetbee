@@ -18,6 +18,7 @@ import { CollapsibleCard } from '@/components/CollapsibleCard';
 import { FinancialGoals } from '@/components/FinancialGoals';
 import { Money } from '@/components/Money';
 import { WalletManager } from '@/components/WalletManager';
+import { AIInsights } from '@/components/AIInsights';
 
 interface HomeProps {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -225,6 +226,9 @@ export default async function Home({ searchParams }: HomeProps) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+        <div className="col-span-7">
+          <AIInsights />
+        </div>
         <div className="col-span-7">
           <FinancialGoals />
         </div>
